@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="color-scheme" content="only light"><style>:root{color-scheme:only light}</style><title>Brick Breaker</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: Streetwear-Industrie, trocken, ironisch
+   IDEA: eine Baustelle aus etikettierten Ziegeln hinter Absperrband
+   PICTURE: die Ziegelwand selbst, oben im Feld
+   COLOUR and TYPE: Off-White, Schwarz, Signal-Orange; Archivo
+   LAYOUT: Etikettenleiste oben, Spielfeld füllt den Rest */
+:root{color-scheme:light;--bg:#f2efe8;--ink:#111;--or:#ff5f0f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:500 14px/1.4 'Archivo',Helvetica,Arial,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:10px 12px}
+h1{font:800 22px 'Archivo',sans-serif;margin:0;letter-spacing:-.02em}
+.tag{font-size:11px;background:var(--or);color:#fff;padding:3px 6px;white-space:nowrap}
+#menuB{margin-left:auto}
+button{font:800 13px 'Archivo',sans-serif;text-transform:uppercase;color:var(--bg);background:var(--ink);border:0;border-radius:0;min-height:44px;padding:0 16px}
+button:disabled{opacity:.3}
+button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+#wrap{flex:1;position:relative;margin:0 10px 10px;padding:14px;background:repeating-linear-gradient(45deg,var(--ink) 0 14px,var(--bg) 14px 28px)}
+#field{position:relative;width:100%;height:100%;background:#fff;border:2px solid var(--ink);overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.strap{position:absolute;left:-8px;top:58%;background:var(--or);color:#fff;font:800 11px 'Archivo',sans-serif;padding:6px 14px;transform:rotate(5deg);z-index:2;pointer-events:none}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:12px;padding:22px;background:#f2efe8f4;z-index:3;overflow-y:auto}
+#msg.hide{display:none}
+#mt{font:800 clamp(30px,10vw,50px)/1 'Archivo',sans-serif;margin:0;letter-spacing:-.03em}
+#ms{margin:0;max-width:36ch}
+.lab{font-size:12px;margin:6px 0 0}
+#grid{display:grid;grid-template-columns:repeat(5,minmax(0,48px));gap:6px}
+#grid button{padding:0;background:#fff;color:var(--ink);border:2px solid var(--ink)}
+#grid button.boss{border-color:var(--or);color:var(--or)}
+#grid button[aria-pressed=true]{background:var(--ink);color:#fff}
+#grid button.boss[aria-pressed=true]{background:var(--or);color:#fff}
+.foot{font-size:11px;padding:0 12px 8px;display:flex;justify-content:space-between}
+</style><style id="fitw">html{background:var(--bg)}body{width:min(100%,calc(100vh*.62));width:min(100%,calc(100dvh*.62));margin:0 auto!important}</style></head><body>
+<header><h1>"BRICK BREAKER"</h1><span class="tag">SPIEL Nº 3</span><button id="menuB" type="button">"Menü"</button></header>
+<div id="wrap"><span class="strap">"BAUSTELLE"</span>
+<div id="field"><canvas id="c"></canvas>
+<div id="msg"><p id="mt">"BRICK BREAKER"</p>
+<p id="ms">Zieh mit dem Finger, um den Schläger zu bewegen, tippe zum Abschuss. Schwarze "STAHL"-Ziegel sind unzerstörbar, orange "BUMM"-Ziegel sprengen ihre Nachbarn. Fang die Kapseln für Extras.</p>
+<p class="lab">"LEVEL WÄHLEN" — jedes 5. ist ein Boss</p><div id="grid"></div>
+<button id="go" type="button">"Start"</button></div></div></div>
+<div class="foot"><span id="best"></span><span>c/o DU</span></div>
+<script>{
+const cv=document.getElementById('c'),x=cv.getContext('2d'),fld=document.getElementById('field');
+const msg=document.getElementById('msg'),mt=document.getElementById('mt'),ms=document.getElementById('ms'),go=document.getElementById('go'),grid=document.getElementById('grid'),bestEl=document.getElementById('best'),menuB=document.getElementById('menuB');
+const COLS=8,TOP=56,PAD=10,GAP=4;
+function rng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function makeLevel(L){const rnd=rng(L*977),boss=L%5===0,rows=boss?5:Math.min(4+Math.floor(L/2),10),p=(L-1)%7,out=[];
+for(let r=0;r<rows;r++)for(let c=0;c<COLS;c++){const cc=c-3.5;let on;
+switch(p){case 0:on=true;break;case 1:on=(r+c)%2===0;break;case 2:on=Math.abs(cc)<=r*.6+.5;break;case 3:on=Math.abs(cc)+Math.abs(r-(rows-1)/2)<=Math.max(3,rows/2);break;case 4:on=r%2===0||c===0||c===7;break;case 5:on=r===0||r===rows-1||c===0||c===7||(r+c)%3===0;break;default:on=rnd()<.7}
+if(boss)on=r>=3;if(!on)continue;
+let hp=1+(rnd()<Math.min(.6,L*.04)?1:0)+(L>=10&&rnd()<.25?1:0),type='n';
+if(L>=6&&!boss&&rnd()<.07)type='s';else if(rnd()<.06+L*.004)type='x';
+out.push({c,r,hp:type==='s'?1e9:hp,type})}
+return{boss,bricks:out,spd:.62+L*.018,L}}
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
+let unlocked=+store('bbUnl')||1,best=+store('bbBest')||0,sel=Math.min(unlocked,20)-1;
+let W=0,H=0,mode='menu',lvl=0,lv=null,bricks=[],boss=null,balls=[],caps=[],bolts=[],bombs=[],parts=[],lives=3,score=0,combo=0,px=0,last=0,ac=null,banner='',bannerT=0,shake=0,laserT=0,bombT=0,t=0;
+let eff={BREIT:0,LASER:0,FEUER:0,MAGNET:0,LANGSAM:0,KLEIN:0};
+const PW=[['BREIT',3],['MULTI',3],['LASER',2],['FEUER',2],['MAGNET',2],['LANGSAM',2],['+1 LEBEN',1]],PWT=PW.reduce((s,p)=>s+p[1],0);
+function size(){const r=fld.getBoundingClientRect(),d=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0);if(!px)px=W/2}
+new ResizeObserver(size).observe(fld);
+const bw=()=>(W-2*PAD-(COLS-1)*GAP)/COLS,bh=()=>Math.min(22,H*.034),BR=()=>Math.max(5,W*.014);
+const rect=b=>({x:PAD+b.c*(bw()+GAP),y:TOP+b.r*(bh()+GAP),w:bw(),h:bh()});
+const bossRect=()=>{const w=3*bw()+2*GAP,h=2*bh()+GAP;return{x:PAD+boss.f*(W-2*PAD-w),y:TOP+bh()*.4,w,h}};
+const pw=()=>W*.22*(eff.BREIT>0?1.5:1)*(eff.KLEIN>0?.6:1),PY=()=>H-40,PH=12;
+const speed=()=>H*lv.spd*(eff.LANGSAM>0?.7:1);
+function beep(f,len=.08,type='sine'){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.13,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+len)}catch(e){}}
+function buzz(m){try{navigator.vibrate&&navigator.vibrate(m)}catch(e){}}
+let pat=null;function stripes(){const c=document.createElement('canvas');c.width=c.height=12;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,12,12);g.strokeStyle='#111';g.lineWidth=3;for(const o of[-12,0,12]){g.beginPath();g.moveTo(o,12);g.lineTo(o+12,0);g.stroke()}pat=x.createPattern(c,'repeat')}
+function renderGrid(){grid.innerHTML=Array.from({length:20},(_,i)=>`<button type="button" data-i="${i}" class="${(i+1)%5===0?'boss':''}" aria-pressed="${i===sel}" ${i<unlocked?'':'disabled'}>${i+1}</button>`).join('');bestEl.textContent='"BESTWERT" '+best}
+grid.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sel=+b.dataset.i;renderGrid()});
+function resetBall(){balls=[{x:px,y:PY()-BR(),vx:0,vy:0,stuck:true,off:0}];caps=[];bolts=[];bombs=[];for(const k in eff)eff[k]=0;combo=0}
+function startLevel(i){lvl=i;lv=makeLevel(i+1);bricks=lv.bricks;boss=lv.boss?{f:.5,dir:1,hp:12+Math.round((i+1)*1.5),max:12+Math.round((i+1)*1.5),hit:0}:null;bombT=2;t=0;resetBall();
+banner=lv.boss?'"BOSS" LEVEL '+(i+1):'"LEVEL" '+(i+1);bannerT=1.5;mode='play';msg.classList.add('hide')}
+function launch(){for(const b of balls)if(b.stuck){b.stuck=false;const a=(b.off/(pw()/2))*.6||(Math.random()-.5)*.4,s=speed();b.vx=Math.sin(a)*s;b.vy=-Math.cos(a)*s;beep(700,.06)}}
+function burst(X,Y,n,col){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=60+Math.random()*220;parts.push({x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.5+Math.random()*.4,c:col||(Math.random()<.5?'#111':'#ff5f0f'),s:2+Math.random()*4})}}
+function destroy(b){if(b.dead)return;b.dead=true;combo++;score+=10*Math.min(combo,10);const r=rect(b);burst(r.x+r.w/2,r.y+r.h/2,b.type==='x'?24:8);
+if(Math.random()<.14){let n=Math.random()*PWT;const p=PW.find(q=>(n-=q[1])<0);caps.push({x:r.x+r.w/2,y:r.y+r.h/2,k:p[0]})}
+if(b.type==='x'){beep(90,.25,'sawtooth');shake=.2;buzz(40);for(const o of bricks)if(!o.dead&&o.type!=='s'&&Math.abs(o.c-b.c)<=1&&Math.abs(o.r-b.r)<=1)destroy(o)}}
+function damage(b,fire){if(b.type==='s'){beep(220,.05,'square');return}b.hp-=fire?99:1;beep(440+Math.min(combo,10)*50,.05);if(b.hp<=0)destroy(b)}
+function hitBoss(n){boss.hp-=n;boss.hit=.15;score+=15;beep(160,.08,'square');buzz(20);if(boss.hp<=0){const r=bossRect();burst(r.x+r.w/2,r.y+r.h/2,80);shake=.4;score+=300;beep(60,.5,'sawtooth')}}
+function circRect(b,r,rad){const nx=Math.max(r.x,Math.min(b.x,r.x+r.w)),ny=Math.max(r.y,Math.min(b.y,r.y+r.h)),dx=b.x-nx,dy=b.y-ny;if(dx*dx+dy*dy>=rad*rad)return false;
+if(Math.abs(dx)>Math.abs(dy)){b.vx=Math.sign(dx)*Math.abs(b.vx);b.x=nx+Math.sign(dx)*rad}else{const s=dy===0?(b.vy>0?-1:1):Math.sign(dy);b.vy=s*Math.abs(b.vy);b.y=ny+s*rad}return true}
+function apply(k){beep(1000,.12);score+=20;if(k==='MULTI'){const add=[];for(const b of balls.slice(0,4)){if(b.stuck)continue;for(const d of[-.4,.4]){const c=Math.cos(d),s=Math.sin(d);add.push({x:b.x,y:b.y,vx:b.vx*c-b.vy*s,vy:b.vx*s+b.vy*c,stuck:false})}}balls.push(...add)}
+else if(k==='+1 LEBEN')lives=Math.min(5,lives+1);else eff[k]=k==='MAGNET'?12:10;banner='"'+k+'"';bannerT=.9}
+function loseLife(){lives--;shake=.35;beep(110,.35,'sawtooth');buzz(150);if(lives<=0){gameOver();return}resetBall();banner='"BALL WEG"';bannerT=1}
+function step(dt){t+=dt;for(const k in eff)eff[k]=Math.max(0,eff[k]-dt);const r=BR(),p=pw(),py=PY();px=Math.min(W-p/2,Math.max(p/2,px));
+if(boss&&boss.hp>0){boss.f+=boss.dir*dt*(.18+lv.L*.01);if(boss.f>1||boss.f<0){boss.dir*=-1;boss.f=Math.max(0,Math.min(1,boss.f))}boss.hit=Math.max(0,boss.hit-dt);
+bombT-=dt;if(bombT<=0){bombT=Math.max(.9,2.4-lv.L*.06)+Math.random();const br=bossRect();bombs.push({x:br.x+br.w/2,y:br.y+br.h})}}
+for(const b of balls){if(b.stuck){b.x=px+b.off;b.y=py-r;continue}
+const s=speed(),cur=Math.hypot(b.vx,b.vy)||1;b.vx*=s/cur;b.vy*=s/cur;const n=Math.ceil(s*dt/(r*.5));
+for(let i=0;i<n;i++){b.x+=b.vx*dt/n;b.y+=b.vy*dt/n;
+if(b.x<r){b.x=r;b.vx=Math.abs(b.vx)}if(b.x>W-r){b.x=W-r;b.vx=-Math.abs(b.vx)}if(b.y<r){b.y=r;b.vy=Math.abs(b.vy)}
+if(b.vy>0&&b.y+r>=py&&b.y-r<=py+PH&&Math.abs(b.x-px)<=p/2+r){b.y=py-r;combo=0;if(eff.MAGNET>0){b.stuck=true;b.off=b.x-px;b.vx=b.vy=0;beep(300,.05);break}
+const a=Math.max(-1,Math.min(1,(b.x-px)/(p/2)))*1.05;b.vx=Math.sin(a)*s;b.vy=-Math.cos(a)*s;beep(520,.04,'triangle')}
+if(boss&&boss.hp>0){const br=bossRect();if(eff.FEUER>0){const nx=Math.max(br.x,Math.min(b.x,br.x+br.w)),ny=Math.max(br.y,Math.min(b.y,br.y+br.h));if((b.x-nx)**2+(b.y-ny)**2<r*r&&circRect(b,br,r))hitBoss(2)}else if(circRect(b,br,r))hitBoss(1)}
+let hit=false;for(const k of bricks){if(k.dead)continue;const rc=rect(k);if(eff.FEUER>0&&k.type!=='s'){const nx=Math.max(rc.x,Math.min(b.x,rc.x+rc.w)),ny=Math.max(rc.y,Math.min(b.y,rc.y+rc.h));if((b.x-nx)**2+(b.y-ny)**2<r*r)damage(k,true);continue}
+if(circRect(b,rc,r)){damage(k,false);hit=true;break}}if(hit)break}}
+balls=balls.filter(b=>b.y<H+r*2);if(!balls.length){loseLife();return}
+if(eff.LASER>0){laserT-=dt;if(laserT<=0){laserT=.3;bolts.push({x:px-p/2+6,y:py},{x:px+p/2-6,y:py});beep(1500,.03,'square')}}
+for(const o of bolts){o.y-=H*1.3*dt;if(boss&&boss.hp>0){const br=bossRect();if(o.x>br.x&&o.x<br.x+br.w&&o.y<br.y+br.h&&o.y>br.y){o.y=-99;hitBoss(1)}}
+for(const k of bricks){if(k.dead)continue;const rc=rect(k);if(o.x>rc.x&&o.x<rc.x+rc.w&&o.y<rc.y+rc.h&&o.y>rc.y){o.y=-99;damage(k,false);break}}}bolts=bolts.filter(o=>o.y>0);
+for(const c of caps){c.y+=H*.28*dt;if(c.y>py-8&&c.y<py+PH+8&&Math.abs(c.x-px)<p/2+20){c.y=H+99;apply(c.k)}}caps=caps.filter(c=>c.y<H+20);
+for(const o of bombs){o.y+=H*.42*dt;if(o.y>py-6&&o.y<py+PH&&Math.abs(o.x-px)<p/2+6){o.y=H+99;eff.KLEIN=4;shake=.25;beep(80,.3,'sawtooth');buzz(80);banner='"GETROFFEN" — Schläger klein';bannerT=1}}bombs=bombs.filter(o=>o.y<H+20);
+bricks=bricks.filter(k=>!k.dead);
+if(bricks.every(k=>k.type==='s')&&(!boss||boss.hp<=0))clear()}
+function clear(){mode='clear';score+=lv.boss?250:60;saveBest();beep(660,.15);setTimeout(()=>beep(990,.2),120);
+if(lvl+1>=unlocked&&lvl+1<20){unlocked=lvl+2;store('bbUnl',unlocked)}banner='"GESCHAFFT"';bannerT=1.2;
+setTimeout(()=>{if(lvl===19)win();else startLevel(lvl+1)},1300)}
+function saveBest(){if(score>best){best=score;store('bbBest',best)}}
+function overlay(a,b,c){mt.textContent=a;ms.textContent=b;go.textContent=c;sel=Math.min(sel,unlocked-1);renderGrid();msg.classList.remove('hide')}
+function gameOver(){saveBest();mode='over';sel=Math.floor(lvl/5)*5;overlay('"GAME OVER"','Punkte '+score+'. Weiter geht es ab dem letzten Checkpoint (Level '+(sel+1)+'). Nach jedem Boss gibt es einen neuen.','"Nochmal"')}
+function win(){saveBest();mode='over';sel=0;overlay('"DURCHGESPIELT"','Alle 20 Level geschafft. Punkte '+score+', noch '+lives+' Leben übrig.','"Von vorn"')}
+go.addEventListener('click',()=>{lives=3;score=0;parts=[];startLevel(sel);beep(700)});
+menuB.addEventListener('click',()=>{if(mode==='menu'||mode==='over')return;mode='menu';overlay('"PAUSE"','Wähle ein Level und starte neu. Der Fortschritt bleibt gespeichert.','"Start"')});
+function pmove(e){const r=cv.getBoundingClientRect();px=e.clientX-r.left}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();pmove(e);if(mode==='play')launch()});
+cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons||e.pressure>0)pmove(e)});
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(mode==='play')launch()}if(e.code==='ArrowLeft')px-=30;if(e.code==='ArrowRight')px+=30});
+function txt(s,X,Y,al,sz,col){x.font='800 '+sz+'px Archivo,sans-serif';x.textAlign=al;x.textBaseline='middle';x.fillStyle=col||'#111';x.fillText(s,X,Y)}
+function draw(dt){x.clearRect(0,0,W,H);if(!lv)return;x.save();if(shake>0)x.translate((Math.random()-.5)*12*shake/.35,(Math.random()-.5)*12*shake/.35);if(!pat)stripes();
+const r=BR(),small=bw()<44;
+for(const k of bricks){const rc=rect(k);x.lineWidth=2;x.strokeStyle='#111';
+if(k.type==='s'){x.fillStyle='#111';x.fillRect(rc.x,rc.y,rc.w,rc.h);if(!small)txt('"STAHL"',rc.x+rc.w/2,rc.y+rc.h/2+1,'center',8,'#fff')}
+else if(k.type==='x'){x.fillStyle='#ff5f0f';x.fillRect(rc.x,rc.y,rc.w,rc.h);x.strokeRect(rc.x,rc.y,rc.w,rc.h);txt(small?'B':'"BUMM"',rc.x+rc.w/2,rc.y+rc.h/2+1,'center',8,'#fff')}
+else{x.fillStyle=k.hp>=2?pat:'#fff';x.fillRect(rc.x,rc.y,rc.w,rc.h);x.strokeRect(rc.x,rc.y,rc.w,rc.h);if(k.hp>=2){x.fillStyle='#fff';x.fillRect(rc.x+rc.w/2-8,rc.y+rc.h/2-6,16,12);txt(String(k.hp),rc.x+rc.w/2,rc.y+rc.h/2+1,'center',9)}}}
+if(boss&&boss.hp>0){const br=bossRect();x.fillStyle=boss.hit>0?'#111':'#ff5f0f';x.fillRect(br.x,br.y,br.w,br.h);x.lineWidth=3;x.strokeStyle='#111';x.strokeRect(br.x,br.y,br.w,br.h);
+txt('"BOSS"',br.x+br.w/2,br.y+br.h*.4,'center',Math.round(br.h*.38),'#fff');x.fillStyle='#fff';x.fillRect(br.x+6,br.y+br.h-9,br.w-12,4);x.fillStyle='#111';x.fillRect(br.x+6,br.y+br.h-9,(br.w-12)*boss.hp/boss.max,4)}
+for(const o of bombs){x.fillStyle='#111';x.beginPath();x.arc(o.x,o.y,6,0,7);x.fill();x.fillStyle='#ff5f0f';x.fillRect(o.x-1.5,o.y-11,3,5)}
+for(const o of bolts){x.fillStyle='#ff5f0f';x.fillRect(o.x-1.5,o.y-10,3,10)}
+for(const c of caps){x.font='800 10px Archivo,sans-serif';const w=x.measureText('"'+c.k+'"').width+14;x.fillStyle='#111';x.beginPath();x.roundRect(c.x-w/2,c.y-9,w,18,9);x.fill();txt('"'+c.k+'"',c.x,c.y+1,'center',10,c.k==='+1 LEBEN'?'#ff5f0f':'#fff')}
+const p=pw(),py=PY();x.fillStyle=eff.KLEIN>0?'#111':'#ff5f0f';x.fillRect(px-p/2,py,p,PH);if(eff.LASER>0){x.fillStyle='#111';x.fillRect(px-p/2,py-5,6,5);x.fillRect(px+p/2-6,py-5,6,5)}
+if(eff.MAGNET>0){x.strokeStyle='#111';x.setLineDash([3,3]);x.strokeRect(px-p/2-3,py-3,p+6,PH+6);x.setLineDash([])}
+txt('"SCHLÄGER"',px,py+PH/2+1,'center',8,'#fff');
+for(const b of balls){x.fillStyle=eff.FEUER>0?'#ff5f0f':'#111';x.fillRect(b.x-r,b.y-r,r*2,r*2)}
+if(balls[0]&&balls[0].stuck&&mode==='play')txt('"TIPPEN"',px,py-r*2-14,'center',11);
+for(const q of parts){q.l-=dt;q.vy+=500*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;x.fillStyle=q.c;x.fillRect(q.x,q.y,q.s,q.s)}parts=parts.filter(q=>q.l>0);
+txt('"LEVEL" '+(lvl+1)+'/20',12,16,'left',12);txt('"PUNKTE" '+score,W-12,16,'right',12);
+txt('"LEBEN"',12,36,'left',10);for(let i=0;i<Math.max(3,lives);i++){x.fillStyle=i<lives?'#ff5f0f':'#fff';x.strokeStyle='#111';x.lineWidth=1.5;x.fillRect(62+i*16,30,11,11);x.strokeRect(62+i*16,30,11,11)}
+if(combo>2)txt('"COMBO" ×'+Math.min(combo,10),W-12,36,'right',11,'#ff5f0f');
+const act=Object.keys(eff).filter(k=>eff[k]>0&&k!=='KLEIN').map(k=>'"'+k+'" '+Math.ceil(eff[k]));if(act.length)txt(act.join('  '),W/2,H-12,'center',10,'#ff5f0f');
+if(bannerT>0){bannerT-=dt;x.globalAlpha=Math.min(1,bannerT*2);const bw2=Math.min(W-40,280);x.fillStyle='#111';x.fillRect(W/2-bw2/2,H*.62-18,bw2,36);txt(banner,W/2,H*.62,'center',14,'#fff');x.globalAlpha=1}
+x.restore();shake=Math.max(0,shake-dt)}
+function loop(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;t+=0;if(mode==='play')step(dt);draw(dt);requestAnimationFrame(loop)}
+renderGrid();size();requestAnimationFrame(loop);
+}</script></body></html>
