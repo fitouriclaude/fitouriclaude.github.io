@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="color-scheme" content="only light">
+<title>Sudoku</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: Streetwear-Industrie, ruhig und präzise
+   IDEA: ein Prüfraster wie ein Lieferschein, Zahlen als Etiketten
+   PICTURE: das 9×9-Raster selbst, groß, darunter das Zahlenpult
+   COLOUR and TYPE: Off-White, Schwarz, Signal-Orange; Archivo; immer hell
+   LAYOUT: Etikettenleiste, Statuszeile, Raster, Pult */
+:root,:root[data-theme=dark],:root[data-theme=light]{color-scheme:only light;--bg:#f2efe8;--ink:#111;--or:#ff5f0f;--soft:#e7e3da}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+html,body{margin:0;height:100%;overflow:hidden;-webkit-user-select:none;user-select:none}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:500 14px/1.4 'Archivo',Helvetica,Arial,sans-serif;width:min(100%,calc(100vh*.62));width:min(100%,calc(100dvh*.62));margin:0 auto}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px}
+h1{font:800 22px 'Archivo',sans-serif;margin:0;letter-spacing:-.02em}
+.tag{font-size:11px;background:var(--or);color:#fff;padding:3px 6px;white-space:nowrap}
+#menuB{margin-left:auto}
+button{font:800 13px 'Archivo',sans-serif;text-transform:uppercase;color:var(--bg);background:var(--ink);border:0;border-radius:0;min-height:44px;padding:0 14px;touch-action:manipulation}
+button:disabled{opacity:.3}
+button:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.back{display:grid;place-items:center;width:44px;height:44px;flex:none;background:#111;color:#f2efe8;text-decoration:none;font:800 20px Archivo,sans-serif}
+@media(max-width:420px){header .tag{display:none}}
+#wrap{flex:1;position:relative;margin:0 10px 10px;padding:12px;background:repeating-linear-gradient(45deg,var(--ink) 0 14px,var(--bg) 14px 28px);display:flex}
+#field{position:relative;flex:1;background:#fff;border:2px solid var(--ink);display:flex;flex-direction:column;gap:8px;padding:10px;overflow:hidden}
+#hud{display:flex;justify-content:space-between;align-items:center;font:800 12px 'Archivo',sans-serif;gap:6px}
+#hud .pl{display:flex;flex-direction:column;gap:2px}
+#hud .pl.r{text-align:right}
+#hud .on{color:var(--or)}
+.hearts{color:var(--or);letter-spacing:1px}
+#turn{font:800 12px 'Archivo',sans-serif;background:var(--ink);color:#fff;padding:4px 8px;text-align:center}
+#turn.p1{background:var(--or)}
+#board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));width:min(100%,calc(100dvh - 360px));width:min(100%,calc(100vh - 360px));aspect-ratio:1;margin:0 auto;border:3px solid var(--ink);background:var(--ink);gap:1px}
+.cell{position:relative;background:#fff;display:grid;place-items:center;font:800 clamp(16px,5.2vw,26px) 'Archivo',sans-serif;cursor:pointer}
+.cell.br{margin-right:2px}.cell.bb{margin-bottom:2px}
+.cell.g{color:var(--ink)}
+.cell.u1{color:var(--or)}
+.cell.u2{color:var(--ink);background:var(--soft)}
+.cell.same{background:#f6e3d8}
+.cell.peer{background:#f7f5f0}
+.cell.sel{outline:3px solid var(--or);outline-offset:-3px;z-index:1}
+.cell.bad{animation:bad .5s}
+@keyframes bad{0%,60%{background:var(--or);color:#fff}}
+.cell.flash{animation:fl .6s}
+@keyframes fl{0%{background:var(--ink);color:#fff}}
+.cell .bo{position:absolute;inset:auto 2px 2px auto;font:800 8px 'Archivo',sans-serif;background:var(--or);color:#fff;padding:0 2px;line-height:1.4}
+.notes{display:grid;grid-template-columns:repeat(3,1fr);width:100%;height:100%;font:600 clamp(7px,2vw,10px) 'Archivo',sans-serif;color:#777;place-items:center}
+.notes.radar{color:var(--or)}
+@media(prefers-reduced-motion:reduce){.cell.bad,.cell.flash{animation:none}}
+#pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
+#pad button{padding:0;font-size:20px;background:#fff;color:var(--ink);border:2px solid var(--ink);position:relative}
+#pad button small{position:absolute;right:2px;bottom:0;font-size:8px;color:#888}
+#pad button.done{opacity:.25}
+#tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#tools button{padding:0 4px;font-size:11px;line-height:1.1}
+#tools button[aria-pressed=true]{background:var(--or)}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:12px;padding:22px;background:#f2efe8f6;z-index:3;overflow-y:auto}
+#msg.hide{display:none}
+#mt{font:800 clamp(30px,10vw,50px)/1 'Archivo',sans-serif;margin:0;letter-spacing:-.03em}
+#ms{margin:0;max-width:36ch}
+.lab{font-size:12px;margin:6px 0 0}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.row button{padding:0 12px;background:#fff;color:var(--ink);border:2px solid var(--ink)}
+.row button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#fff}
+#grid{display:grid;grid-template-columns:repeat(5,minmax(0,52px));gap:6px}
+#grid button{padding:0;min-height:50px;background:#fff;color:var(--ink);border:2px solid var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+#grid button small{font-size:9px;color:var(--or)}
+#grid button.boss{border-color:var(--or)}
+#grid button[aria-pressed=true]{background:var(--ink);color:#fff}
+#toast{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);background:var(--ink);color:#fff;font:800 13px 'Archivo',sans-serif;padding:10px 14px;z-index:2;pointer-events:none;opacity:0;transition:opacity .2s;text-align:center;max-width:90%}
+#toast.on{opacity:1}
+#toast.or{background:var(--or)}
+.foot{font-size:11px;padding:0 12px 8px;display:flex;justify-content:space-between}
+</style></head><body>
+<header><a class="back" id="back" href="#" aria-label="Zurück zur Spielesammlung">←</a><h1>"SUDOKU"</h1><span class="tag">SPIEL Nº 6</span><button id="menuB" type="button">"Menü"</button></header>
+<script>{const a=document.getElementById('back');a.href=location.hostname.endsWith('github.io')?'/':location.protocol==='file:'?'../Spielesammlung.html':'https://claude.ai/artifact/Q3YGznFCRorBV9XzvU2gy5'}</script>
+<div id="wrap"><div id="field">
+<div id="hud"></div><div id="turn" hidden></div>
+<div id="board" role="grid" aria-label="Sudoku-Raster"></div>
+<div id="pad"></div>
+<div id="tools"><button type="button" id="noteB" aria-pressed="false">"NOTIZ"</button><button type="button" id="delB">"LÖSCHEN"</button><button type="button" id="tipB">"TIPP"</button><button type="button" id="radB">"RADAR"</button></div>
+<div id="toast"></div>
+<div id="msg"><p id="mt">"SUDOKU"</p>
+<p id="ms">Fülle das Raster: jede Zahl 1–9 einmal pro Zeile, Spalte und Block. Orange "BONUS"-Felder geben Extras, schnelle Treffer bauen eine Combo auf, volle Reihen bringen Extrapunkte. 3 Fehler und das Level ist verloren.</p>
+<p class="lab">"SPIELER"</p><div class="row" id="modes"><button type="button" data-m="1">"1 Spieler"</button><button type="button" data-m="2">"2 Spieler · Duell"</button></div>
+<p class="lab">"LEVEL WÄHLEN" — jedes 5. ist ein Brocken</p><div id="grid"></div>
+<button id="go" type="button">"Start"</button></div>
+</div></div>
+<div class="foot"><span id="best"></span><span>c/o DU</span></div>
+<script>{
+const $=id=>document.getElementById(id);
+const boardEl=$('board'),padEl=$('pad'),hud=$('hud'),turnEl=$('turn'),msg=$('msg'),mt=$('mt'),ms=$('ms'),go=$('go'),gridEl=$('grid'),modes=$('modes'),toastEl=$('toast'),noteB=$('noteB'),delB=$('delB'),tipB=$('tipB'),radB=$('radB'),bestEl=$('best'),menuB=$('menuB');
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
+let unlocked=+store('suUnl')||1,best=+store('suBest')||0,pm=+store('suMode')||1,stars=[];try{stars=JSON.parse(store('suStars')||'[]')}catch(e){}
+let sel=Math.min(unlocked,20)-1,lvl=0,variant=0,sol=[],cur=[],given=[],owner=[],notes=[],bonus={},selC=-1,noteMode=false,mode='menu',P=[],turn=0,radar=0,x2=0,lastOk=0,ac=null,timer=0,turnT=0,extraMove=false,tick=null;
+function rng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function cand(g,i){const r=i/9|0,c=i%9,br=r-r%3,bc=c-c%3;let m=0x3FE;for(let k=0;k<9;k++){m&=~(1<<g[r*9+k]);m&=~(1<<g[k*9+c]);m&=~(1<<g[(br+(k/3|0))*9+bc+k%3])}return m}
+function pick(g){let bi=-1,bm=0,bn=10;for(let i=0;i<81;i++)if(!g[i]){const m=cand(g,i);let n=0;for(let v=1;v<=9;v++)if(m>>v&1)n++;if(n<bn){bn=n;bi=i;bm=m;if(n<2)break}}return[bi,bm]}
+function count(g,lim){const[i,m]=pick(g);if(i<0)return 1;let t=0;for(let v=1;v<=9&&t<lim;v++)if(m>>v&1){g[i]=v;t+=count(g,lim-t);g[i]=0}return t}
+function fill(g,r){const[i,m]=pick(g);if(i<0)return true;const vs=[1,2,3,4,5,6,7,8,9].sort(()=>r()-.5);for(const v of vs)if(m>>v&1){g[i]=v;if(fill(g,r))return true;g[i]=0}return false}
+function makePuzzle(L,vr){const r=rng(L*7919+vr*104729),s=new Array(81).fill(0);fill(s,r);const g=s.slice(),target=Math.round(41-(L-1)*.85)-(L%5===0?2:0);
+const order=[...Array(81).keys()].sort(()=>r()-.5);let n=81;for(const i of order){if(n<=target)break;const v=g[i];g[i]=0;if(count(g.slice(),2)!==1)g[i]=v;else n--}
+return{sol:s,puz:g,r}}
+function beep(f,len=.08,type='sine'){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.12,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+len)}catch(e){}}
+function buzz(m){try{navigator.vibrate&&navigator.vibrate(m)}catch(e){}}
+let toastT=0;function toast(t,or){toastEl.textContent=t;toastEl.className='on'+(or?' or':'');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.className='',1300)}
+const starStr=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+function setMode(m){pm=m;store('suMode',m);modes.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.m===m))}
+modes.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(+b.dataset.m)});
+function renderGrid(){gridEl.innerHTML=Array.from({length:20},(_,i)=>`<button type="button" data-i="${i}" class="${(i+1)%5===0?'boss':''}" aria-pressed="${i===sel}" ${i<unlocked?'':'disabled'}><b>${i+1}</b><small>${i<unlocked?starStr(stars[i]||0):''}</small></button>`).join('');bestEl.textContent='"BESTWERT" '+best}
+gridEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;sel=+b.dataset.i;renderGrid()});
+boardEl.innerHTML=Array.from({length:81},(_,i)=>{const r=i/9|0,c=i%9;return `<div class="cell${c%3===2&&c<8?' br':''}${r%3===2&&r<8?' bb':''}" data-i="${i}" role="gridcell"></div>`}).join('');
+const cells=[...boardEl.children];
+padEl.innerHTML=[1,2,3,4,5,6,7,8,9].map(n=>`<button type="button" data-n="${n}">${n}<small></small></button>`).join('');
+const BON1=['TIPP','RADAR','SCHILD','x2'],BON2=['TIPP','RADAR','SCHILD','x2','BLOCK','DOPPEL'];
+function mkP(){return{score:0,lives:3,shield:0,tip:1,radar:1,mist:0,combo:0,block:0}}
+function start(i){lvl=i;const p=makePuzzle(i+1,variant);sol=p.sol;cur=p.puz.slice();given=p.puz.map(v=>v>0);owner=new Array(81).fill(0);notes=new Array(81).fill(0);
+bonus={};const empties=[...Array(81).keys()].filter(k=>!given[k]).sort(()=>p.r()-.5),nb=4+Math.floor(i/5),pool=pm===2?BON2:BON1;for(let k=0;k<nb&&k<empties.length;k++)bonus[empties[k]]=pool[Math.floor(p.r()*pool.length)];
+P=pm===2?[mkP(),mkP()]:[mkP()];turn=0;radar=0;x2=0;timer=0;turnT=25;extraMove=false;selC=-1;noteMode=false;noteB.setAttribute('aria-pressed','false');mode='play';msg.classList.add('hide');
+toast(((i+1)%5===0?'"BROCKEN" · ':'')+'"LEVEL" '+(i+1));clearInterval(tick);tick=setInterval(sec,1000);render()}
+function sec(){if(mode!=='play')return;timer++;if(radar>0)radar--;if(x2>0)x2--;if(pm===2){turnT--;if(turnT<=0){toast('"ZEIT UM" — Zugwechsel');nextTurn()}}render()}
+function nextTurn(){if(pm!==2)return;if(extraMove){extraMove=false;turnT=25;toast('"DOPPEL" — nochmal du',true);return}let n=1-turn;if(P[n].lives<=0)n=turn;else if(P[n].block){P[n].block=0;toast('"BLOCK" — Spieler '+(n+1)+' setzt aus',true);n=turn}turn=n;turnT=25;P.forEach(p=>p.combo=0)}
+const peersOf=i=>{const r=i/9|0,c=i%9,br=r-r%3,bc=c-c%3,s=new Set();for(let k=0;k<9;k++){s.add(r*9+k);s.add(k*9+c);s.add((br+(k/3|0))*9+bc+k%3)}return s};
+function render(){const sv=selC>=0?cur[selC]:0,peers=selC>=0?peersOf(selC):new Set();
+cells.forEach((el,i)=>{const v=cur[i];let cls='cell'+(el.classList.contains('br')?' br':'')+(el.classList.contains('bb')?' bb':'');
+if(given[i])cls+=' g';else if(v)cls+=owner[i]===2?' u2':' u1';if(i===selC)cls+=' sel';else if(sv&&v===sv)cls+=' same';else if(peers.has(i))cls+=' peer';
+const keep=el.classList.contains('bad')?' bad':el.classList.contains('flash')?' flash':'';el.className=cls+keep;
+if(v)el.innerHTML=String(v);else{const m=radar>0?cand(cur,i):notes[i];el.innerHTML=m?`<div class="notes${radar>0?' radar':''}">${[1,2,3,4,5,6,7,8,9].map(n=>`<span>${m>>n&1?n:''}</span>`).join('')}</div>`:'';if(bonus[i])el.insertAdjacentHTML('beforeend',`<span class="bo">${bonus[i]}</span>`)}});
+const cnt=new Array(10).fill(0);cur.forEach(v=>cnt[v]++);[...padEl.children].forEach((b,k)=>{const n=k+1;b.classList.toggle('done',cnt[n]>=9);b.querySelector('small').textContent=9-cnt[n]>0?9-cnt[n]:''});
+const p=P[turn]||P[0];tipB.textContent='"TIPP" ×'+(p?p.tip:0);radB.textContent=radar>0?'"RADAR" '+radar+'s':'"RADAR" ×'+(p?p.radar:0);tipB.disabled=!p||p.tip<1;radB.disabled=!p||p.radar<1||radar>0;
+const hearts=q=>'■'.repeat(Math.max(0,q.lives))+'□'.repeat(Math.max(0,3-q.lives))+(q.shield?' · "SCHILD"':'');
+const mm=String(Math.floor(timer/60)).padStart(2,'0')+':'+String(timer%60).padStart(2,'0');
+if(pm===2){hud.innerHTML=P.map((q,k)=>`<div class="pl${k?' r':''}${k===turn?' on':''}"><span>"SPIELER ${k+1}" ${q.score}</span><span class="hearts">${hearts(q)}</span></div>`).join(`<div class="pl" style="text-align:center"><span>"LEVEL" ${lvl+1}/20</span><span>${mm}${x2>0?' · ×2 '+x2+'s':''}</span></div>`);
+turnEl.hidden=false;turnEl.className=turn?'':'p1';turnEl.textContent='AM ZUG: "SPIELER '+(turn+1)+'" · '+turnT+'s'+(P[turn].combo>1?' · COMBO ×'+Math.min(P[turn].combo,5):'')}
+else{const q=P[0];hud.innerHTML=`<div class="pl"><span>"LEVEL" ${lvl+1}/20</span><span class="hearts">${q?hearts(q):''}</span></div><div class="pl r"><span>"PUNKTE" ${q?q.score:0}</span><span>${mm}${x2>0?' · ×2 '+x2+'s':''}${q&&q.combo>1?' · COMBO ×'+Math.min(q.combo,5):''}</span></div>`;turnEl.hidden=true}}
+function flash(list){for(const i of list){const el=cells[i];el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}
+function checkUnits(i){const r=i/9|0,c=i%9,br=r-r%3,bc=c-c%3,units=[[...Array(9)].map((_,k)=>r*9+k),[...Array(9)].map((_,k)=>k*9+c),[...Array(9)].map((_,k)=>(br+(k/3|0))*9+bc+k%3)];let n=0;for(const u of units)if(u.every(k=>cur[k])){n++;flash(u)}return n}
+function grant(p,k,who){if(k==='TIPP')p.tip++;else if(k==='RADAR')p.radar++;else if(k==='SCHILD')p.shield=1;else if(k==='x2')x2=30;else if(k==='BLOCK')P[1-who].block=1;else if(k==='DOPPEL')extraMove=true;
+const txt={TIPP:'+1 "TIPP"',RADAR:'+1 "RADAR"',SCHILD:'"SCHILD" — nächster Fehler zählt nicht',x2:'"×2" — doppelte Punkte für 30 s',BLOCK:'"BLOCK" — Gegner setzt einmal aus',DOPPEL:'"DOPPEL" — du darfst gleich nochmal'}[k];toast((pm===2?'Spieler '+(who+1)+': ':'')+txt,true);beep(1200,.12,'triangle')}
+function place(n){if(mode!=='play'||selC<0||given[selC]||cur[selC])return;const i=selC,who=pm===2?turn:0,p=P[who];
+if(noteMode){notes[i]^=1<<n;beep(700,.03);render();return}
+if(sol[i]===n){cur[i]=n;owner[i]=who+1;notes[i]=0;for(const k of peersOf(i))notes[k]&=~(1<<n);const now=Date.now();p.combo=pm===2?p.combo+1:(now-lastOk<8000?p.combo+1:1);lastOk=now;
+let pts=10*Math.min(p.combo,5);const u=checkUnits(i);pts+=u*50;if(x2>0)pts*=2;p.score+=pts;beep(500+Math.min(p.combo,5)*90,.07);buzz(10);
+toast('+'+pts+(u?' · '+(u>1?u+' EINHEITEN':'"KOMPLETT"'):'')+(p.combo>1?' · COMBO ×'+Math.min(p.combo,5):''));
+if(bonus[i]){const k=bonus[i];delete bonus[i];grant(p,k,who)}
+if(cur.every(v=>v)){render();win();return}nextTurn()}
+else{const el=cells[i];el.classList.remove('bad');void el.offsetWidth;el.classList.add('bad');p.combo=0;beep(140,.25,'sawtooth');buzz(90);
+if(p.shield){p.shield=0;toast('"SCHILD" hat dich gerettet',true)}else{p.lives--;p.mist++;p.score=Math.max(0,p.score-20);toast('"FALSCH" −20')}
+if(pm===1&&p.lives<=0){lose();return}if(pm===2&&P.every(q=>q.lives<=0)){lose();return}nextTurn()}render()}
+function win(){mode='over';clearInterval(tick);const bonusT=Math.max(0,600-timer)+200;P.forEach(p=>{if(p.lives>0)p.score+=bonusT});beep(660,.15);setTimeout(()=>beep(990,.25),130);
+const p0=P[0],s=p0.mist===0?3:p0.mist===1?2:1;if(pm===1){stars[lvl]=Math.max(stars[lvl]||0,s);store('suStars',JSON.stringify(stars))}
+if(lvl+1>=unlocked&&lvl<19){unlocked=lvl+2;store('suUnl',unlocked)}const m=Math.max(...P.map(p=>p.score));if(m>best){best=m;store('suBest',best)}
+setTimeout(()=>{sel=lvl===19?0:lvl+1;variant=0;mt.textContent=pm===2?(P[0].score===P[1].score?'"UNENTSCHIEDEN"':'"SPIELER '+(P[0].score>P[1].score?1:2)+' GEWINNT"'):'"GELÖST"';
+ms.textContent=(pm===2?'Spieler 1: '+P[0].score+' · Spieler 2: '+P[1].score:starStr(s)+' · '+p0.score+' Punkte')+' · Zeit '+Math.floor(timer/60)+':'+String(timer%60).padStart(2,'0')+'. Zeitbonus +'+bonusT+'.';go.textContent=lvl===19?'"Von vorn"':'"Nächstes Level"';renderGrid();msg.classList.remove('hide')},900)}
+function lose(){mode='over';clearInterval(tick);render();setTimeout(()=>{sel=lvl;variant++;mt.textContent='"3 FEHLER"';ms.textContent='Das Level ist verloren. Beim nächsten Versuch bekommst du ein neues Rätsel derselben Stufe.';go.textContent='"Nochmal"';renderGrid();msg.classList.remove('hide')},700)}
+boardEl.addEventListener('click',e=>{const c=e.target.closest('.cell');if(!c||mode!=='play')return;selC=+c.dataset.i;beep(900,.02);render()});
+padEl.addEventListener('click',e=>{const b=e.target.closest('button');if(b)place(+b.dataset.n)});
+noteB.addEventListener('click',()=>{noteMode=!noteMode;noteB.setAttribute('aria-pressed',noteMode)});
+delB.addEventListener('click',()=>{if(selC>=0&&!cur[selC]){notes[selC]=0;render()}});
+tipB.addEventListener('click',()=>{if(mode!=='play')return;const p=P[pm===2?turn:0];if(p.tip<1)return;let i=selC>=0&&!cur[selC]?selC:cur.findIndex(v=>!v);if(i<0)return;p.tip--;cur[i]=sol[i];owner[i]=(pm===2?turn:0)+1;notes[i]=0;selC=i;checkUnits(i);
+if(bonus[i]){const k=bonus[i];delete bonus[i];grant(p,k,pm===2?turn:0)}else toast('"TIPP" eingesetzt');beep(800,.1,'triangle');if(cur.every(v=>v)){render();win();return}render()});
+radB.addEventListener('click',()=>{if(mode!=='play')return;const p=P[pm===2?turn:0];if(p.radar<1||radar>0)return;p.radar--;radar=8;toast('"RADAR" — alle Möglichkeiten für 8 s',true);beep(1000,.15,'triangle');render()});
+addEventListener('keydown',e=>{if(mode!=='play')return;if(/^[1-9]$/.test(e.key)){place(+e.key);return}if(e.key==='Backspace'||e.key==='Delete'){delB.click();return}if(e.key==='n'||e.key==='N'){noteB.click();return}
+const mv={ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key];if(mv){e.preventDefault();selC=selC<0?40:Math.min(80,Math.max(0,selC+mv));render()}});
+go.addEventListener('click',()=>{go.disabled=true;mt.textContent='"MISCHT …"';setTimeout(()=>{start(sel);go.disabled=false},30);beep(700)});
+menuB.addEventListener('click',()=>{if(mode!=='play')return;mode='menu';mt.textContent='"PAUSE"';ms.textContent='Wähle ein Level und starte neu. Sterne und Fortschritt bleiben gespeichert.';go.textContent='"Start"';sel=lvl;renderGrid();msg.classList.remove('hide')});
+setMode(pm);renderGrid();render();
+}</script></body></html>
